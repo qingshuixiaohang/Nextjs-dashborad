@@ -2,9 +2,15 @@ import bcrypt from 'bcrypt';
 import postgres from 'postgres';
 import { invoices, customers, revenue, users } from '../lib/placeholder-data';
 
-const sql = postgres(process.env.POSTGRES_URL!, { ssl: 'require' });
+const sql = postgres(process.env.POSTGRES_URL!, {
+  ssl: 'require',
+  connect_timeout: 10,
+  idle_timeout: 10,
+  prepare: false,
+});
 
 async function seedUsers() {
+  console.log('[seed] starting users...');
   await sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`;
   await sql`
     CREATE TABLE IF NOT EXISTS users (
@@ -30,6 +36,7 @@ async function seedUsers() {
 }
 
 async function seedInvoices() {
+  console.log('[seed] starting invoices...');
   await sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`;
 
   await sql`
@@ -56,6 +63,7 @@ async function seedInvoices() {
 }
 
 async function seedCustomers() {
+  console.log('[seed] starting customers...');
   await sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`;
 
   await sql`
@@ -81,6 +89,7 @@ async function seedCustomers() {
 }
 
 async function seedRevenue() {
+  console.log('[seed] starting revenue...');
   await sql`
     CREATE TABLE IF NOT EXISTS revenue (
       month VARCHAR(4) NOT NULL UNIQUE,
@@ -103,15 +112,13 @@ async function seedRevenue() {
 
 export async function GET() {
   try {
-    const result = await sql.begin((sql) => [
-      seedUsers(),
-      seedCustomers(),
-      seedInvoices(),
-      seedRevenue(),
-    ]);
-
+    await seedUsers();
+    await seedCustomers();
+    await seedInvoices();
+    await seedRevenue();
     return Response.json({ message: 'Database seeded successfully' });
   } catch (error) {
+    console.error('[seed] ERROR:', error);
     return Response.json({ error }, { status: 500 });
   }
 }
